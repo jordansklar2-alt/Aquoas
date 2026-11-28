@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>AquaOS</title>
+<style>
+  :root {
+    --bg: #000;
+    --fg: #f5f5f7;
+    --dim: #8e8e93;
+    --tile: #1c1c1e;
+    --tile2: #2c2c2e;
+    --accent: #0a84ff;
+    --green: #30d158;
+    --icon-radius: 22px;
+  }
+  body.light {
+    --bg: #f2f2f7;
+    --fg: #000;
+    --dim: #6e6e73;
+    --tile: #ffffff;
+    --tile2: #e5e5ea;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Segoe UI", sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  #phone {
+    height: 100%; max-width: 430px; margin: 0 auto;
+    display: flex; flex-direction: column;
+    position: relative;
+    background: var(--bg);
+  }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* status bar */
+  #statusbar {
+    height: 44px; flex: 0 0 44px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; font-size: 15px; font-weight: 600;
+    z-index: 50;
+  }
+  #sb-right { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+  .batt { width: 23px; height: 12px; border: 1px solid var(--fg); border-radius: 3.5px; position: relative; padding: 1.5px; }
+  .batt::after { content: ""; position: absolute; right: -4px; top: 3px; width: 2px; height: 5px; background: var(--dim); border-radius: 1px; }
+  .batt > i { display: block; height: 100%; width: 100%; background: var(--green); border-radius: 1.5px; }
+
+  /* lock screen */
+  #lock { align-items: center; justify-content: center; background: radial-gradient(120% 90% at 50% 0%, #101018 0%, #000 60%); }
+  #lock-date { color: var(--dim); font-size: 16px; margin-bottom: 4px; }
+  #lock-time { font-size: 76px; font-weight: 700; letter-spacing: -2px; line-height: 1; }
+  #lock-brand { position: absolute; top: 70px; text-align: center; }
+  #lock-brand b { font-size: 17px; }
+  #lock-brand span { display: block; color: var(--dim); font-size: 12px; letter-spacing: 2px; }
+  #unlock-hint { position: absolute; bottom: 60px; color: var(--dim); font-size: 14px; text-align: center; width: 100%; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+  #faceid {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 18px;
+    background: #000; z-index: 90;
+  }
+  #face-box {
+    width: 84px; height: 84px; border: 3px solid var(--accent); border-radius: 22px;
+    position: relative; overflow: hidden;
+  }
+  #face-scan { position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); box-shadow: 0 0 14px var(--accent); animation: scan 1.1s linear; }
+  @keyframes scan { 0% { top: 6px; } 50% { top: 72px; } 100% { top: 6px; } }
+  #face-label { font-size: 15px; color: var(--dim); }
+
+  /* home */
+  #home { padding: 0 0 0 0; }
+  #grid {
+    flex: 1; display: grid; overflow-y: auto;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px 8px; align-content: start;
+    padding: 22px 14px 10px;
+  }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; border: 0; background: none; padding: 0; font: inherit; color: inherit; }
+  .app-icon {
+    width: 58px; height: 58px; border-radius: var(--icon-radius);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 27px; color: #fff;
+    box-shadow: 0 4px 10px rgba(0,0,0,.35);
+  }
+  .app-label { font-size: 11.5px; color: var(--fg); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  #widget {
+    margin: 6px 18px 10px; padding: 14px 16px; border-radius: 18px;
+    background: var(--tile); text-align: left;
+  }
+  #widget .w-time { font-size: 34px; font-weight: 700; letter-spacing: -1px; }
+  #widget .w-sub { color: var(--dim); font-size: 12.5px; margin-top: 2px; }
+  #dock {
+    margin: 0 14px calc(14px + env(safe-area-inset-bottom));
+    padding: 12px; border-radius: 26px;
+    background: color-mix(in srgb, var(--tile) 72%, transparent);
+    backdrop-filter: blur(14px);
+    display: flex; justify-content: space-around;
+  }
+  #homebar { height: 5px; width: 130px; border-radius: 3px; background: var(--fg); opacity: .85; margin: 0 auto 8px; }
+
+  /* generic app screen */
+  .appview { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .appview h1 { font-size: 30px; margin: 6px 18px; letter-spacing: -.5px; }
+  .content { flex: 1; overflow-y: auto; padding: 0 18px 20px; }
+  .btn {
+    border: 0; border-radius: 14px; padding: 13px 18px; font-size: 16px; font-weight: 600;
+    background: var(--tile2); color: var(--fg); cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.green { background: var(--green); color: #000; }
+  .backrow { display: flex; padding: 6px 12px; }
+  .backrow .btn { padding: 8px 14px; font-size: 14px; }
+
+  /* phone */
+  #dial-display {
+    text-align: center; font-size: 34px; font-weight: 600; letter-spacing: 1px;
+    min-height: 48px; margin: 8px 0 2px;
+  }
+  #dial-sub { text-align: center; color: var(--dim); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+  #keypad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px; justify-content: center; }
+  #keypad button {
+    width: 76px; height: 76px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--tile2); color: var(--fg); font-size: 28px; font-weight: 500;
+  }
+  #keypad button small { display: block; font-size: 9px; letter-spacing: 2px; color: var(--dim); }
+  #dial-actions { display: flex; gap: 18px; justify-content: center; margin-top: 18px; }
+  #dial-actions button { width: 76px; height: 76px; border-radius: 50%; border: 0; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #call-screen { align-items: center; justify-content: center; gap: 8px; background: radial-gradient(120% 90% at 50% 100%, #0b2b15 0%, #000 70%); }
+  #call-num { font-size: 30px; font-weight: 600; }
+  #call-status { color: var(--dim); }
+  #call-timer { font-size: 22px; color: var(--green); font-variant-numeric: tabular-nums; }
+  #call-end { margin-top: 30px; width: 76px; height: 76px; border-radius: 50%; border: 0; background: #ff3b30; color: #fff; font-size: 28px; cursor: pointer; }
+
+  /* messages */
+  #chat { flex: 1; overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 76%; padding: 9px 13px; border-radius: 18px; font-size: 15px; line-height: 1.35; }
+  .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; }
+  .msg.them { align-self: flex-start; background: var(--tile2); border-bottom-left-radius: 5px; }
+  #chat-input-row { display: flex; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  #chat-input { flex: 1; border: 1px solid var(--tile2); background: var(--tile); color: var(--fg); border-radius: 18px; padding: 10px 14px; font-size: 15px; outline: none; }
+
+  /* terminal */
+  #term-out { flex: 1; overflow-y: auto; padding: 10px 14px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  #term-row { display: flex; gap: 6px; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); font: 13px ui-monospace, Menlo, monospace; }
+  #term-prompt { color: var(--green); }
+  #term-in { flex: 1; background: none; border: 0; color: var(--fg); outline: none; font: inherit; }
+
+  /* notes */
+  #notes-area {
+    flex: 1; margin: 0 16px 10px; border-radius: 14px; border: 1px solid var(--tile2);
+    background: var(--tile); color: var(--fg); padding: 12px; font-size: 15px; resize: none; outline: none;
+  }
+  #notes-status { color: var(--dim); font-size: 12.5px; padding: 0 18px 10px; }
+
+  /* calc */
+  #calc-display { text-align: right; font-size: 46px; font-weight: 300; padding: 30px 22px 10px; min-height: 76px; font-variant-numeric: tabular-nums; }
+  #calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }
+  #calc-grid button { height: 62px; border-radius: 50%; border: 0; font-size: 23px; background: var(--tile2); color: var(--fg); cursor: pointer; }
+  #calc-grid button.op { background: #ff9f0a; color: #fff; }
+  #calc-grid button.fn { background: var(--dim); color: #fff; }
+
+  /* settings / about */
+  .card { background: var(--tile); border-radius: 14px; margin: 0 0 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 15px; border-bottom: 1px solid var(--tile2); }
+  .row:last-child { border-bottom: 0; }
+  .row .val { color: var(--dim); }
+  .switch { width: 50px; height: 30px; border-radius: 16px; background: var(--tile2); position: relative; cursor: pointer; transition: background .2s; }
+  .switch.on { background: var(--green); }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .switch.on::after { left: 22px; }
+  input[type=range] { width: 150px; accent-color: var(--accent); }
+
+  /* control center */
+  #cc {
+    position: absolute; inset: 0; z-index: 80; display: none;
+    background: rgba(0,0,0,.25); backdrop-filter: blur(18px);
+    padding: 60px 16px 0;
+  }
+  body.light #cc { background: rgba(255,255,255,.35); }
+  #cc.open { display: block; }
+  .cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .cc-tile {
+    border-radius: 18px; padding: 14px; background: rgba(120,120,128,.35);
+    color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; gap: 6px; border: 0; text-align: left;
+  }
+  .cc-tile.on { background: var(--accent); }
+  .cc-tile.flash.on { background: #fff; color: #000; }
+  .cc-tile .st { font-size: 12px; font-weight: 400; opacity: .8; }
+  .cc-wide { grid-column: 1 / -1; }
+  #cc-music { display: flex; align-items: center; gap: 12px; }
+  #cc-art { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #0a84ff, #5e5ce6); }
+  #cc-prog { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; }
+  #cc-prog > i { display: block; height: 100%; background: #fff; width: 0%; }
+  #cc-bright { display: flex; align-items: center; gap: 10px; margin-top: 12px; background: rgba(120,120,128,.35); border-radius: 18px; padding: 14px; color: #fff; }
+  #cc-close { position: absolute; top: 14px; right: 16px; border: 0; background: none; color: var(--fg); font-size: 15px; cursor: pointer; }
+
+  #home-hint { text-align: center; color: var(--dim); font-size: 11.5px; padding-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="phone">
+
+  <div id="statusbar">
+    <span id="sb-time">9:41</span>
+    <span id="sb-right"><span id="sb-net">5G</span> <span>100%</span> <span class="batt"><i></i></span></span>
+  </div>
+
+  <!-- LOCK -->
+  <div id="lock" class="screen active">
+    <div id="lock-brand"><b>AquaOS</b><span>PRO OLED</span></div>
+    <div style="text-align:center">
+      <div id="lock-date">Monday, January 1</div>
+      <div id="lock-time">9:41</div>
+    </div>
+    <div id="unlock-hint">swipe up or press Enter to unlock</div>
+  </div>
+  <div id="faceid">
+    <div id="face-box"><div id="face-scan"></div></div>
+    <div id="face-label">Face ID</div>
+  </div>
+
+  <!-- HOME -->
+  <div id="home" class="screen">
+    <div id="grid"></div>
+    <div id="widget">
+      <div class="w-time" id="w-time">9:41</div>
+      <div class="w-sub" id="w-sub">AquaOS kernel 0.1.0 · notes saved on device</div>
+    </div>
+    <div id="dock"></div>
+    <div id="homebar"></div>
+  </div>
+
+  <!-- PHONE -->
+  <div id="phoneapp" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div id="dial-display">&nbsp;</div>
+    <div id="dial-sub"></div>
+    <div id="keypad"></div>
+    <div id="dial-actions">
+      <button id="dial-del" style="background:var(--tile2);color:var(--fg)">⌫</button>
+      <button id="dial-call" class="green" style="background:var(--green);color:#000">📞</button>
+    </div>
+  </div>
+  <div id="call-screen" class="screen">
+    <div id="call-status">calling…</div>
+    <div id="call-num"></div>
+    <div id="call-timer">00:00</div>
+    <button id="call-end">✕</button>
+  </div>
+
+  <!-- MESSAGES -->
+  <div id="messages" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div class="content" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+      <div id="chat"></div>
+      <div id="chat-input-row">
+        <input id="chat-input" placeholder="iMessage" autocomplete="off">
+        <button class="btn primary" id="chat-send">↑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TERMINAL -->
+  <div id="terminal" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div id="term-out"></div>
+    <div id="term-row"><span id="term-prompt">user@aquaos ~ %</span><input id="term-in" autocomplete="off"></div>
+  </div>
+
+  <!-- NOTES -->
+  <div id="notes" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <h1>Notes</h1>
+    <textarea id="notes-area" placeholder="Start typing…"></textarea>
+    <div id="notes-status"></div>
+    <div style="padding:0 16px 14px"><button class="btn primary" id="notes-save" style="width:100%">Save to AquaFS</button></div>
+  </div>
+
+  <!-- CLOCK -->
+  <div id="clock" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div class="content" style="text-align:center;padding-top:40px">
+      <div style="font-size:64px;font-weight:200;letter-spacing:-2px" id="clock-big">00:00:00</div>
+      <div style="color:var(--dim)" id="clock-up">uptime 0s</div>
+    </div>
+  </div>
+
+  <!-- CALC -->
+  <div id="calc" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div id="calc-display">0</div>
+    <div id="calc-grid"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="settings" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <h1>Settings</h1>
+    <div class="content">
+      <div class="card">
+        <div class="row"><span>Light Mode</span><div class="switch" id="sw-light"></div></div>
+        <div class="row"><span>Airplane Mode</span><div class="switch" id="sw-air"></div></div>
+        <div class="row"><span>Brightness</span><input type="range" id="brightness" min="35" max="100" value="100"></div>
+      </div>
+      <div class="card">
+        <div class="row"><span>Kernel</span><span class="val">AquaOS 0.1.0 i386</span></div>
+        <div class="row"><span>Storage</span><span class="val" id="set-storage">AquaFS (localStorage)</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT -->
+  <div id="about" class="screen appview">
+    <div class="backrow"><button class="btn" data-home>‹ Home</button></div>
+    <div class="content" style="text-align:center;padding-top:30px">
+      <div style="font-size:38px">🌊</div>
+      <h1 style="margin:8px 18px">AquaOS 0.1.0</h1>
+      <p style="color:var(--dim);font-size:14px;line-height:1.5">
+        The interface of a from-scratch x86 hobby kernel —<br>
+        own bootloader, GDT/IDT/PIC/PIT, PS/2, ATA + AquaFS.<br>
+        This app mirrors it in your browser.<br><br>
+        Not affiliated with Apple Inc.
+      </p>
+      <p style="font-size:13px"><a href="https://github.com/jordansklar2-alt/Aquoas" style="color:var(--accent)">github.com/jordansklar2-alt/Aquoas</a></p>
+    </div>
+  </div>
+
+  <!-- CONTROL CENTER -->
+  <div id="cc">
+    <button id="cc-close">Done ✕</button>
+    <div class="cc-grid">
+      <button class="cc-tile" data-t="air">✈️ Airplane<div class="st">Off</div></button>
+      <button class="cc-tile on" data-t="wifi">📶 Wi-Fi<div class="st">AquaNet</div></button>
+      <button class="cc-tile" data-t="bt">🔵 Bluetooth<div class="st">Off</div></button>
+      <button class="cc-tile flash" data-t="flash">🔦 Flashlight<div class="st">Off</div></button>
+      <div class="cc-tile cc-wide" id="cc-music">
+        <div id="cc-art"></div>
+        <div style="flex:1">
+          <div style="font-weight:700">OLED Dreams</div>
+          <div style="font-size:12px;opacity:.75">AquaTunes</div>
+          <div id="cc-prog" style="margin-top:6px"><i></i></div>
+        </div>
+      </div>
+      <div class="cc-wide" id="cc-bright">🔆 <input type="range" id="cc-bright-slide" min="35" max="100" value="100" style="flex:1"></div>
+    </div>
+  </div>
+
+  <div id="home-hint">c = Control Center · swipe up = home</div>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const bootAt = Date.now();
+const state = {
+  cc: { air: false, wifi: true, bt: false, flash: false },
+  theme: localStorage.getItem("aquaos.theme") || "dark",
+  brightness: localStorage.getItem("aquaos.brightness") || 100,
+};
+
+/* ---------- status bar + clock ---------- */
+function fmtTime(d) {
+  let h = d.getHours(), m = d.getMinutes();
+  return h + ":" + String(m).padStart(2, "0");
+}
+function tickClock() {
+  const d = new Date();
+  $("#sb-time").textContent = fmtTime(d);
+  $("#lock-time").textContent = fmtTime(d);
+  $("#lock-date").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  $("#w-time").textContent = fmtTime(d);
+  $("#clock-big").textContent = d.toTimeString().slice(0, 8);
+  const up = Math.floor((Date.now() - bootAt) / 1000);
+  $("#clock-up").textContent = "uptime " + up + "s";
+  const p = (up % 180) / 180 * 100;
+  $("#cc-prog i").style.width = p + "%";
+}
+setInterval(tickClock, 1000); tickClock();
+
+function updateStatusbar() {
+  $("#sb-net").textContent = state.cc.air ? "Airplane" : "5G";
+}
+
+/* ---------- theme / brightness ---------- */
+function applyPrefs() {
+  document.body.classList.toggle("light", state.theme === "light");
+  $("#phone").style.filter = "brightness(" + state.brightness + "%)";
+  $("#brightness").value = state.brightness;
+  $("#cc-bright-slide").value = state.brightness;
+  $("#sw-light").classList.toggle("on", state.theme === "light");
+  localStorage.setItem("aquaos.theme", state.theme);
+  localStorage.setItem("aquaos.brightness", state.brightness);
+}
+
+/* ---------- screens ---------- */
+function show(id) {
+  document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+  $("#" + id).classList.add("active");
+  if (id === "terminal") $("#term-in").focus();
+}
+document.querySelectorAll("[data-home]").forEach((b) => b.onclick = () => show("home"));
+
+/* ---------- lock / face id ---------- */
+let locked = true;
+function tryUnlock() {
+  if (!locked) return;
+  $("#faceid").style.display = "flex";
+  setTimeout(() => {
+    $("#faceid").style.display = "none";
+    locked = false;
+    show("home");
+  }, 1250);
+}
+$("#lock").addEventListener("click", tryUnlock);
+let touchY = null;
+addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+addEventListener("touchend", (e) => {
+  if (touchY !== null && touchY - e.changedTouches[0].clientY > 60) tryUnlock();
+  touchY = null;
+}, { passive: true });
+addEventListener("keydown", (e) => { if (e.key === "Enter" && locked) tryUnlock(); });
+
+/* ---------- home grid ---------- */
+const APPS = [
+  { id: "phoneapp", name: "Phone",    icon: "📞", bg: "linear-gradient(160deg,#67e26b,#0eaf31)" },
+  { id: "messages", name: "Messages", icon: "💬", bg: "linear-gradient(160deg,#6ee97a,#0fbc33)" },
+  { id: "terminal", name: "Terminal", icon: ">_", bg: "linear-gradient(160deg,#3a3a3c,#000)" },
+  { id: "notes",    name: "Notes",    icon: "📝", bg: "linear-gradient(160deg,#fef1a8,#f5c542)" },
+  { id: "clock",    name: "Clock",    icon: "🕐", bg: "linear-gradient(160deg,#2b2b2d,#000)" },
+  { id: "calc",     name: "Calc",     icon: "🧮", bg: "linear-gradient(160deg,#ffb340,#ff9500)" },
+  { id: "settings", name: "Settings", icon: "⚙️", bg: "linear-gradient(160deg,#c9c9ce,#7d7d82)" },
+  { id: "about",    name: "About",    icon: "ℹ️", bg: "linear-gradient(160deg,#c77bff,#8e44ec)" },
+];
+function iconHTML(a) {
+  const isText = a.icon === ">_";
+  return `<button class="app" data-app="${a.id}">
+    <span class="app-icon" style="background:${a.bg};${isText ? "font-family:ui-monospace,monospace;font-size:16px;font-weight:700" : ""}">${a.icon}</span>
+    <span class="app-label">${a.name}</span></button>`;
+}
+$("#grid").innerHTML = APPS.map(iconHTML).join("");
+$("#dock").innerHTML = [APPS[0], APPS[1], APPS[2], APPS[3]].map(iconHTML).join("");
+document.querySelectorAll("[data-app]").forEach((b) => b.onclick = () => show(b.dataset.app));
+
+/* ---------- control center ---------- */
+function toggleCC(open) { $("#cc").classList.toggle("open", open); }
+$("#cc-close").onclick = () => toggleCC(false);
+document.querySelectorAll(".cc-tile[data-t]").forEach((tile) => {
+  tile.onclick = () => {
+    const t = tile.dataset.t;
+    state.cc[t] = !state.cc[t];
+    tile.classList.toggle("on", state.cc[t]);
+    tile.querySelector(".st").textContent = state.cc[t] ? (t === "wifi" ? "AquaNet" : "On") : "Off";
+    updateStatusbar();
+  };
+});
+$("#cc-bright-slide").oninput = (e) => { state.brightness = e.target.value; applyPrefs(); };
+addEventListener("keydown", (e) => { if (e.key === "c" && !locked) toggleCC(!$("#cc").classList.contains("open")); });
+$("#home-hint").onclick = () => toggleCC(true);
+
+/* ---------- phone ---------- */
+let dial = "";
+const SUBS = { "1": "", "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ", "0": "+" };
+$("#keypad").innerHTML = Object.keys(SUBS).map((k) =>
+  `<button data-k="${k}">${k}${SUBS[k] ? "<small>" + SUBS[k] + "</small>" : ""}</button>`).join("") +
+  `<button data-k="*">*</button><button data-k="#">#</button>`;
+$("#keypad").onclick = (e) => {
+  const k = e.target.closest("[data-k]");
+  if (k && dial.length < 12) { dial += k.dataset.k; renderDial(); }
+};
+function renderDial() {
+  $("#dial-display").textContent = dial || " ";
+  $("#dial-sub").textContent = dial ? "Aqua Mobile · +1 " + dial : "";
+}
+$("#dial-del").onclick = () => { dial = dial.slice(0, -1); renderDial(); };
+let callTimer = null;
+$("#dial-call").onclick = () => {
+  if (!dial) return;
+  $("#call-num").textContent = "+1 " + dial;
+  $("#call-status").textContent = "calling…";
+  $("#call-timer").textContent = "00:00";
+  show("call-screen");
+  let secs = 0;
+  setTimeout(() => { $("#call-status").textContent = "connected · Aqua VoLTE"; }, 1400);
+  callTimer = setInterval(() => {
+    secs++;
+    $("#call-timer").textContent = String(Math.floor(secs / 60)).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0");
+  }, 1000);
+};
+$("#call-end").onclick = () => { clearInterval(callTimer); show("phoneapp"); };
+
+/* ---------- messages ---------- */
+const REPLIES = [
+  "hey! welcome to AquaOS 🌊",
+  "the OLED theme is looking sharp",
+  "brb, rebooting the kernel",
+  "did you try the Control Center? (press c)",
+];
+let replyIdx = 0;
+function addMsg(text, me) {
+  const div = document.createElement("div");
+  div.className = "msg " + (me ? "me" : "them");
+  div.textContent = text;
+  $("#chat").appendChild(div);
+  $("#chat").scrollTop = $("#chat").scrollHeight;
+}
+addMsg("Aqua: hi! this is Aqua, your phone's first contact.", false);
+function sendChat() {
+  const v = $("#chat-input").value.trim();
+  if (!v) return;
+  addMsg(v, true);
+  $("#chat-input").value = "";
+  setTimeout(() => addMsg(REPLIES[replyIdx++ % REPLIES.length], false), 700);
+}
+$("#chat-send").onclick = sendChat;
+$("#chat-input").addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+
+/* ---------- terminal ---------- */
+function tprint(s) { $("#term-out").textContent += s + "\n"; $("#term-out").scrollTop = $("#term-out").scrollHeight; }
+tprint("AquaOS 0.1.0 (i386) — type `help`");
+const BOOT = Date.now();
+function exec(cmdline) {
+  const [cmd, ...rest] = cmdline.trim().split(/\s+/);
+  const arg = rest.join(" ");
+  switch (cmd) {
+    case "": return;
+    case "help":
+      tprint("help echo clear uname uptime date meminfo disk home");
+      break;
+    case "echo": tprint(arg); break;
+    case "clear": $("#term-out").textContent = ""; break;
+    case "uname": tprint("AquaOS 0.1.0 i386"); break;
+    case "uptime": tprint("up " + Math.floor((Date.now() - BOOT) / 1000) + "s"); break;
+    case "date": tprint(new Date().toString()); break;
+    case "meminfo": tprint("device RAM (browser-reported)"); break;
+    case "disk": tprint("AquaFS zone: localStorage · notes.txt present: " + (localStorage.getItem("aquaos.notes") !== null)); break;
+    case "home": show("home"); break;
+    default: tprint("unknown command: " + cmd + " (try `help`)");
+  }
+}
+$("#term-in").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { tprint($("#term-prompt").textContent + " " + $("#term-in").value); exec($("#term-in").value); $("#term-in").value = ""; }
+});
+
+/* ---------- notes (AquaFS) ---------- */
+const notesArea = $("#notes-area");
+notesArea.value = localStorage.getItem("aquaos.notes") || "";
+$("#notes-save").onclick = () => {
+  localStorage.setItem("aquaos.notes", notesArea.value);
+  const n = notesArea.value.length;
+  $("#notes-status").textContent = "Saved " + n + " bytes to AquaFS (notes.txt).";
+  setTimeout(() => { $("#notes-status").textContent = ""; }, 2500);
+};
+notesArea.addEventListener("input", () => {
+  $("#notes-status").textContent = notesArea.value.length + " bytes (unsaved)";
+});
+
+/* ---------- calc ---------- */
+let calcA = null, calcOp = null, calcFresh = true, calcShow = "0";
+const CALC_KEYS = ["C", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "⌫", "="];
+$("#calc-grid").innerHTML = CALC_KEYS.map((k) =>
+  `<button class="${"÷×−+".includes(k) ? "op" : "C±%".includes(k) ? "fn" : ""}" data-c="${k}">${k}</button>`).join("");
+function calcRender() { $("#calc-display").textContent = calcShow; }
+function calcApply() {
+  const b = parseFloat(calcShow);
+  let r = b;
+  if (calcOp === "+") r = calcA + b;
+  if (calcOp === "−") r = calcA - b;
+  if (calcOp === "×") r = calcA * b;
+  if (calcOp === "÷") r = b === 0 ? NaN : calcA / b;
+  calcShow = Number.isFinite(r) ? String(+r.toFixed(10)) : "Error";
+  calcA = null; calcOp = null;
+}
+$("#calc-grid").onclick = (e) => {
+  const k = e.target.closest("[data-c]")?.dataset.c;
+  if (!k) return;
+  if (k >= "0" && k <= "9") {
+    calcShow = calcFresh || calcShow === "0" ? k : calcShow + k;
+    calcFresh = false;
+  } else if (k === ".") {
+    if (calcFresh) { calcShow = "0."; calcFresh = false; }
+    else if (!calcShow.includes(".")) calcShow += ".";
+  } else if (k === "C") { calcShow = "0"; calcA = null; calcOp = null; calcFresh = true; }
+  else if (k === "±") calcShow = String(-parseFloat(calcShow));
+  else if (k === "%") calcShow = String(parseFloat(calcShow) / 100);
+  else if (k === "⌫") calcShow = calcShow.length > 1 ? calcShow.slice(0, -1) : "0";
+  else if (k === "=") { if (calcOp !== null) calcApply(); calcFresh = true; }
+  else { if (calcOp !== null && !calcFresh) calcApply(); calcA = parseFloat(calcShow); calcOp = k; calcFresh = true; }
+  calcRender();
+};
+
+/* ---------- settings ---------- */
+$("#sw-light").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; applyPrefs(); };
+$("#sw-air").onclick = () => {
+  state.cc.air = !state.cc.air;
+  $("#sw-air").classList.toggle("on", state.cc.air);
+  document.querySelector('.cc-tile[data-t="air"]').classList.toggle("on", state.cc.air);
+  document.querySelector('.cc-tile[data-t="air"] .st').textContent = state.cc.air ? "On" : "Off";
+  updateStatusbar();
+};
+$("#brightness").oninput = (e) => { state.brightness = e.target.value; applyPrefs(); };
+const notesBytes = (localStorage.getItem("aquaos.notes") || "").length;
+$("#set-storage").textContent = "AquaFS · " + notesBytes + " B used";
+applyPrefs();
+updateStatusbar();
+</script>
+</body>
+</html>
