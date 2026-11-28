@@ -34,7 +34,7 @@ KERNEL_OBJS := \
     kernel/ui.o \
     kernel/panic.o
 
-.PHONY: all run clean
+.PHONY: all run clean dist
 
 all: $(IMG)
 
