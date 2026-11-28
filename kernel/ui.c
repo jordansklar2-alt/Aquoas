@@ -1,0 +1,368 @@
+#include "aquaos.h"
+
+static void print_centered(int row, const char *s, uint8_t attr)
+{
+    int col = (80 - (int)strlen(s)) / 2;
+    if (col < 0)
+        col = 0;
+    for (int i = 0; s[i]; i++)
+        console_cell(row, col + i, s[i], attr);
+}
+
+int ui_getchar(void)
+{
+    int c = keyboard_getchar();
+    if (c < 0)
+        c = serial_getchar();
+    return c;
+}
+
+void ui_maybe_refresh(void)
+{
+    if (g_screen_dirty) {
+        g_screen_dirty = 0;
+        ui_status_bar();
+    }
+}
+
+void ui_status_bar(void)
+{
+    rtc_time_t t;
+    char msg[6];
+    int have_time = (rtc_time(&t) == 0);
+
+    console_fill(0, 0, 0, 79, 0x0F);
+    if (have_time) {
+        msg[0] = '0' + t.hour / 10;
+        msg[1] = '0' + t.hour % 10;
+        msg[2] = ':';
+        msg[3] = '0' + t.minute / 10;
+        msg[4] = '0' + t.minute % 10;
+        msg[5] = '\0';
+    } else {
+        msg[0] = '9';
+        msg[1] = ':';
+        msg[2] = '4';
+        msg[3] = '1';
+        msg[4] = '\0';
+    }
+    for (int i = 0; msg[i]; i++)
+        console_cell(0, 2 + i, msg[i], 0x0F);
+
+    const char *right = "5G  100%";
+    int col = 79 - (int)strlen(right) - 1;
+    for (int i = 0; right[i]; i++)
+        console_cell(0, col + i, right[i], 0x0F);
+    /* battery glyph */
+    console_cell(0, 76, 0xDB, 0x0F);
+    console_cell(0, 79, 0x10, 0x0F);
+}
+
+static void draw_icon(int row, int col, char letter, uint8_t color)
+{
+    uint8_t solid = (uint8_t)((color << 4) | color);
+    uint8_t glyph = (uint8_t)((color << 4) | 0x00);
+    for (int r = 0; r < 2; r++)
+        for (int c = 0; c < 5; c++)
+            console_cell(row + r, col + c, 0xDB, solid);
+    console_cell(row, col + 2, letter, glyph);
+}
+
+static void draw_label(int row, int col, const char *name)
+{
+    int off = 2 - ((int)strlen(name) - 1) / 2;
+    for (int i = 0; name[i]; i++)
+        console_cell(row, col + off + i, name[i], 0x0B);
+}
+
+static const struct {
+    const char *name;
+    char letter;
+    uint8_t color;
+} apps[6] = {
+    { "Terminal", 'T', 0x02 },
+    { "Notes",    'N', 0x06 },
+    { "Clock",    'C', 0x04 },
+    { "Calc",     '=', 0x03 },
+    { "Settings", 'S', 0x07 },
+    { "About",    'i', 0x05 },
+};
+
+static void draw_home(void)
+{
+    static const int grid_col[3] = { 8, 32, 56 };
+    static const int dock_col[4] = { 20, 30, 40, 50 };
+
+    console_set_theme(0x07);
+    console_fill(1, 0, 24, 79, 0x07);
+
+    for (int i = 0; i < 6; i++) {
+        int row = (i < 3) ? 3 : 7;
+        int col = grid_col[i % 3];
+        draw_icon(row, col, apps[i].letter, apps[i].color);
+        draw_label(row + 2, col, apps[i].name);
+    }
+
+    print_centered(11, "press 1-6 to open an app", 0x08);
+
+    /* clock widget */
+    rtc_time_t t;
+    if (rtc_time(&t) == 0) {
+        char line[9];
+        line[0] = '0' + t.hour / 10;
+        line[1] = '0' + t.hour % 10;
+        line[2] = ':';
+        line[3] = '0' + t.minute / 10;
+        line[4] = '0' + t.minute % 10;
+        line[5] = ':';
+        line[6] = '0' + t.second / 10;
+        line[7] = '0' + t.second % 10;
+        line[8] = '\0';
+        print_centered(14, line, 0x0F);
+    }
+
+    /* dock */
+    console_fill(21, 16, 22, 63, 0x80);
+    for (int i = 0; i < 4; i++)
+        draw_icon(21, dock_col[i], apps[i].letter, apps[i].color);
+
+    /* home indicator */
+    for (int c = 32; c <= 47; c++)
+        console_cell(24, c, 0xDB, 0x07);
+}
+
+static void clock_app(void)
+{
+    uint32_t last = (uint32_t)-1;
+
+    console_set_theme(0x07);
+    console_clear();
+
+    for (;;) {
+        uint32_t up = timer_seconds();
+        if (up != last) {
+            last = up;
+            char b[11];
+            char line[32];
+            const char *prefix = "uptime: ";
+            int p = 0, i = 0;
+            while (prefix[i]) line[p++] = prefix[i++];
+            u32_to_dec(up, b);
+            i = 0;
+            while (b[i]) line[p++] = b[i++];
+            line[p] = '\0';
+            console_fill(8, 0, 8, 79, 0x07);
+            print_centered(8, line, 0x0B);
+            rtc_time_t t;
+            if (rtc_time(&t) == 0) {
+                char tm[9];
+                tm[0] = '0' + t.hour / 10;
+                tm[1] = '0' + t.hour % 10;
+                tm[2] = ':';
+                tm[3] = '0' + t.minute / 10;
+                tm[4] = '0' + t.minute % 10;
+                tm[5] = ':';
+                tm[6] = '0' + t.second / 10;
+                tm[7] = '0' + t.second % 10;
+                tm[8] = '\0';
+                console_fill(10, 0, 10, 79, 0x07);
+                print_centered(10, tm, 0x0F);
+            }
+        }
+        ui_maybe_refresh();
+        if (ui_getchar() >= 0)
+            break;
+        hlt();
+    }
+}
+
+static void settings_app(void)
+{
+    static int light;
+
+    light = !light;
+    console_set_theme(light ? 0x70 : 0x07);
+    console_clear();
+    console_move(10, 0);
+    print_centered(10, light ? "Theme: Light" : "Theme: Dark (OLED)", 0x0F);
+    print_centered(12, "press any key to go home", 0x08);
+    for (;;) {
+        ui_maybe_refresh();
+        if (ui_getchar() >= 0)
+            break;
+        hlt();
+    }
+    console_set_theme(0x07);
+}
+
+static void about_app(void)
+{
+    console_set_theme(0x07);
+    console_clear();
+    print_centered(6, "AquaOS 0.1.0 (i386)", 0x0F);
+    print_centered(8, "a from-scratch hobby kernel with an", 0x07);
+    print_centered(9, "iPhone Pro OLED-inspired interface", 0x07);
+    print_centered(11, "boot drive / bootinfo -> kernel @ 1 MiB", 0x08);
+    print_centered(12, "GDT, IDT, PIC, PIT, PS/2, VGA, COM1", 0x08);
+    print_centered(14, "not affiliated with Apple Inc.", 0x08);
+    print_centered(17, "press any key to go home", 0x0B);
+    for (;;) {
+        ui_maybe_refresh();
+        if (ui_getchar() >= 0)
+            break;
+        hlt();
+    }
+}
+
+static void notes_app(void)
+{
+    static char notes[1536];
+    static int notes_len;
+
+    console_set_theme(0x07);
+    console_clear();
+    console_puts("\n Notes");
+    console_puts("\n ------\n");
+    if (notes_len)
+        console_puts(notes);
+    else
+        console_puts(" (no notes yet)\n");
+    console_puts("\nType a note; an empty line saves and goes home.\n\n> ");
+
+    char line[80];
+    for (;;) {
+        int len = shell_readline(line, sizeof(line));
+        if (len == 0)
+            break;
+        if (notes_len + len + 1 < (int)sizeof(notes)) {
+            for (int i = 0; i < len; i++)
+                notes[notes_len++] = line[i];
+            notes[notes_len++] = '\n';
+        }
+        console_puts("> ");
+    }
+}
+
+static void calc_app(void)
+{
+    console_set_theme(0x07);
+    console_clear();
+    console_puts("\n Calc\n -----\n");
+
+    char line[64];
+    for (;;) {
+        console_puts("\ncalc> ");
+        int len = shell_readline(line, sizeof(line));
+        if (len == 0)
+            break;
+
+        long a = 0, b = 0;
+        int i = 0, neg = 1;
+        while (line[i] == ' ')
+            i++;
+        if (line[i] == '-') {
+            neg = -1;
+            i++;
+        }
+        int got_a = 0;
+        while (line[i] >= '0' && line[i] <= '9') {
+            a = a * 10 + (line[i] - '0');
+            got_a = 1;
+            i++;
+        }
+        a *= neg;
+        while (line[i] == ' ')
+            i++;
+        char op = line[i];
+        if (!got_a || (op != '+' && op != '-' && op != '*' && op != '/')) {
+            console_puts("  usage: <num> <+ - * /> <num>\n");
+            continue;
+        }
+        i++;
+        while (line[i] == ' ')
+            i++;
+        neg = 1;
+        if (line[i] == '-') {
+            neg = -1;
+            i++;
+        }
+        int got_b = 0;
+        while (line[i] >= '0' && line[i] <= '9') {
+            b = b * 10 + (line[i] - '0');
+            got_b = 1;
+            i++;
+        }
+        b *= neg;
+
+        if (!got_b) {
+            console_puts("  usage: <num> <+ - * /> <num>\n");
+            continue;
+        }
+
+        char out[32];
+        long res;
+        const char *err = 0;
+        switch (op) {
+        case '+': res = a + b; break;
+        case '-': res = a - b; break;
+        case '*': res = a * b; break;
+        default:
+            if (b == 0)
+                err = "  error: division by zero\n";
+            else
+                res = a / b;
+            break;
+        }
+        if (err) {
+            console_puts(err);
+            continue;
+        }
+        int p = 0;
+        if (res < 0) {
+            out[p++] = '-';
+            res = -res;
+        }
+        if (res == 0) {
+            out[p++] = '0';
+        } else {
+            char tmp[12];
+            int n = 0;
+            while (res) {
+                tmp[n++] = (char)('0' + res % 10);
+                res /= 10;
+            }
+            while (n--)
+                out[p++] = tmp[n];
+        }
+        out[p] = '\0';
+        console_puts("  = ");
+        console_puts(out);
+        console_puts("\n");
+    }
+}
+
+void ui_run(const bootinfo_t *bi)
+{
+    g_bootinfo = bi;
+    draw_home();
+
+    for (;;) {
+        ui_maybe_refresh();
+        int c = ui_getchar();
+        if (c < 0) {
+            hlt();
+            continue;
+        }
+        if (c >= '1' && c <= '6') {
+            switch (c) {
+            case '1': terminal_app(); break;
+            case '2': notes_app(); break;
+            case '3': clock_app(); break;
+            case '4': calc_app(); break;
+            case '5': settings_app(); break;
+            case '6': about_app(); break;
+            }
+            draw_home();
+        }
+    }
+}
