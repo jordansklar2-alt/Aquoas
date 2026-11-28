@@ -26,6 +26,8 @@ KERNEL_OBJS := \
     kernel/timer.o \
     kernel/keyboard.o \
     kernel/serial.o \
+    kernel/ata.o \
+    kernel/fs.o \
     kernel/cmos.o \
     kernel/shell.o \
     kernel/phone.o \
@@ -74,22 +76,22 @@ $(BUILD)/kernel.bin: $(BUILD)/kernel.elf
 	[ "$$sz" -le "$$max" ] || { echo "ERROR: kernel.bin is $$sz bytes, max $$max (raise KERNEL_SECTORS in Makefile, boot/stage1.S, boot/stage2.S)"; rm -f $@; exit 1; }
 
 $(IMG): $(BUILD)/stage1.bin $(BUILD)/stage2.bin $(BUILD)/kernel.bin
-	dd if=/dev/zero of=$@ bs=512 count=2880 status=none
+	@[ -f $@ ] || dd if=/dev/zero of=$@ bs=512 count=2880 status=none
 	dd if=$(BUILD)/stage1.bin of=$@ bs=512 conv=notrunc status=none seek=0
 	dd if=$(BUILD)/stage2.bin of=$@ bs=512 conv=notrunc status=none seek=1
 	dd if=$(BUILD)/kernel.bin of=$@ bs=512 conv=notrunc status=none seek=$(KERNEL_LBA)
 
 run: $(IMG)
-	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128
+	qemu-system-i386 -hda $(IMG) -m 128
 
 run-curses: $(IMG)
-	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128 -curses
+	qemu-system-i386 -hda $(IMG) -m 128 -curses
 
 run-headless: $(IMG)
-	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128 -nographic
+	qemu-system-i386 -hda $(IMG) -m 128 -nographic
 
 run-vnc: $(IMG)
-	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128 \
+	qemu-system-i386 -hda $(IMG) -m 128 \
 		-display none -vnc 127.0.0.1:1
 
 clean:

@@ -37,6 +37,7 @@ static void cmd_help(void)
         "  uptime    time since boot\n"
         "  time      wall-clock time (RTC)\n"
         "  meminfo   memory reported by the BIOS\n"
+        "  disk      ATA disk and AquaFS status\n"
         "  about     about this system\n"
         "  home      return to the home screen\n"
         "  reboot    restart the machine\n"
@@ -99,6 +100,16 @@ static int execute(char *line)
         u32_to_dec(g_bootinfo->mem_kb / 1024, b);
         console_puts(b);
         console_puts(" MiB\n");
+    } else if (strcmp(cmd, "disk") == 0) {
+        char b[11];
+        if (ata_available()) {
+            console_puts("ATA disk: present, ");
+            u32_to_dec(ata_sectors() / 2048, b);
+            console_puts(b);
+            console_puts(" MiB, AquaFS zone at LBA 144\n");
+        } else {
+            console_puts("no ATA disk detected (notes will not persist)\n");
+        }
     } else if (strcmp(cmd, "about") == 0) {
         console_puts("AquaOS 0.1.0 (i386)\n");
         console_puts("A from-scratch hobby kernel with an iPhone Pro OLED-inspired UI.\n");

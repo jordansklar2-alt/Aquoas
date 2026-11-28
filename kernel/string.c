@@ -50,6 +50,18 @@ int strcmp(const char *a, const char *b)
     return (uint8_t)*a - (uint8_t)*b;
 }
 
+int strncmp(const char *a, const char *b, size_t n)
+{
+    while (n && *a && *a == *b) {
+        a++;
+        b++;
+        n--;
+    }
+    if (n == 0)
+        return 0;
+    return (uint8_t)*a - (uint8_t)*b;
+}
+
 char *u32_to_dec(uint32_t v, char *buf)
 {
     char tmp[10];

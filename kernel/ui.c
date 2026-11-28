@@ -236,6 +236,21 @@ static void notes_app(void)
 {
     static char notes[1536];
     static int notes_len;
+    static int loaded;
+    int fs_ok;
+
+    if (!loaded) {
+        loaded = 1;
+        fs_ok = (fs_mount() == 0);
+        if (fs_ok) {
+            int n = fs_read_file("notes.txt", notes, sizeof(notes) - 1);
+            notes_len = (n > 0) ? n : 0;
+        } else {
+            notes_len = 0;
+        }
+    } else {
+        fs_ok = (fs_mount() == 0);
+    }
 
     console_set_theme(0x07);
     console_clear();
@@ -245,6 +260,8 @@ static void notes_app(void)
         console_puts(notes);
     else
         console_puts(" (no notes yet)\n");
+    if (!fs_ok)
+        console_puts(" (no ATA disk - notes kept in memory only)\n");
     console_puts("\nType a note; an empty line saves and goes home.\n\n> ");
 
     char line[80];
@@ -258,6 +275,13 @@ static void notes_app(void)
             notes[notes_len++] = '\n';
         }
         console_puts("> ");
+    }
+
+    if (fs_ok) {
+        if (fs_write_file("notes.txt", notes, (uint32_t)notes_len) == 0)
+            console_puts("\nNotes saved to disk.\n");
+        else
+            console_puts("\nSave failed.\n");
     }
 }
 

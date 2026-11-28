@@ -47,6 +47,22 @@ static inline void io_wait(void)
     outb(0x80, 0);
 }
 
+static inline void insw(uint16_t port, void *addr, uint32_t n)
+{
+    __asm__ volatile("rep insw"
+                     : "+D"(addr), "+c"(n)
+                     : "d"(port)
+                     : "memory");
+}
+
+static inline void outsw(uint16_t port, const void *addr, uint32_t n)
+{
+    __asm__ volatile("rep outsw"
+                     : "+S"(addr), "+c"(n)
+                     : "d"(port)
+                     : "memory");
+}
+
 static inline void cli(void)   { __asm__ volatile("cli"); }
 static inline void sti(void)   { __asm__ volatile("sti"); }
 static inline void hlt(void)   { __asm__ volatile("hlt"); }
@@ -57,7 +73,20 @@ void *memcpy(void *dst, const void *src, size_t n);
 void *memmove(void *dst, const void *src, size_t n);
 size_t strlen(const char *s);
 int strcmp(const char *a, const char *b);
+int strncmp(const char *a, const char *b, size_t n);
 char *u32_to_dec(uint32_t v, char *buf);
+
+/* ata.c */
+void ata_init(void);
+int ata_available(void);
+uint32_t ata_sectors(void);
+int ata_read(uint32_t lba, uint32_t count, void *buf);
+int ata_write(uint32_t lba, uint32_t count, const void *buf);
+
+/* fs.c */
+int fs_mount(void);
+int fs_read_file(const char *name, void *buf, uint32_t max);
+int fs_write_file(const char *name, const void *buf, uint32_t len);
 
 /* console.c */
 void console_init(void);
