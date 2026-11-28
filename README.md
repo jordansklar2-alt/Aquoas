@@ -54,6 +54,40 @@ make run-headless   # -nographic; output on serial, input via stdin
 Or write the image to a USB stick / floppy for real hardware (at your own
 risk) and boot a legacy-BIOS machine from it.
 
+## Run on an Android phone
+
+Android devices cannot boot an x86 kernel directly (no BIOS, locked
+bootloaders), but AquaOS runs on a phone through an x86 emulator, no root
+needed:
+
+**Option A — Termux (text console, recommended)**
+
+1. Install [Termux](https://f-droid.org/packages/com.termux/) (F-Droid build)
+2. In Termux:
+   ```sh
+   pkg install qemu-system-i386 git make clang
+   git clone https://github.com/jordansklar2-alt/Aquoas
+   cd Aquoas && make
+   qemu-system-i386 -drive format=raw,if=floppy,file=build/aquaos.img -m 128 -nographic
+   ```
+3. AquaOS detects the serial console and shows a text UI. Type digits to
+   open apps (`3` = Terminal), Enter to unlock. Quit with `Ctrl-a` then `x`.
+
+**Option B — Limbo PC Emulator (graphical)**
+
+1. Install the Limbo x86 emulator APK
+2. Copy `build/aquaos.img` to the phone
+3. New machine: architecture `qemu/pc`, RAM `128` MB, **Floppy A** =
+   `aquaos.img`, boot from floppy, and start — full VGA graphics,
+   touch-keyboard input
+
+**Option C — graphics via VNC from Termux**
+
+```sh
+make run-vnc
+```
+then open any VNC Viewer app on the phone and connect to `127.0.0.1:5901`.
+
 ## Layout
 
 ```
@@ -68,7 +102,7 @@ kernel/
   console.c    VGA text console
   keyboard.c   PS/2 keyboard
   timer.c      PIT timer
-  serial.c     COM1
+  serial.c     COM1 (doubles as the console when headless, e.g. Termux)
   cmos.c       RTC
   gdt.c pic.c idt.c panic.c string.c
   kernel.ld    linker script (kernel at 1 MiB)

@@ -28,6 +28,7 @@ typedef void (*irq_handler_t)(regs_t *r);
 
 extern const bootinfo_t *g_bootinfo;
 extern volatile int g_screen_dirty;
+extern int g_serial_console;
 
 static inline void outb(uint16_t port, uint8_t v)
 {

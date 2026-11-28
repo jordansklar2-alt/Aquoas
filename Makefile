@@ -88,5 +88,9 @@ run-curses: $(IMG)
 run-headless: $(IMG)
 	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128 -nographic
 
+run-vnc: $(IMG)
+	qemu-system-i386 -drive format=raw,if=floppy,file=$(IMG) -m 128 \
+		-display none -vnc 127.0.0.1:1
+
 clean:
 	rm -rf $(BUILD)

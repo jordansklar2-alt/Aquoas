@@ -2,6 +2,7 @@
 
 static int cc_airplane, cc_wifi = 1, cc_bt, cc_flash;
 static int cc_brightness = 7;
+int g_serial_console;
 
 static void print_centered(int row, const char *s, uint8_t attr)
 {
@@ -15,8 +16,11 @@ static void print_centered(int row, const char *s, uint8_t attr)
 int ui_getchar(void)
 {
     int c = keyboard_getchar();
-    if (c < 0)
+    if (c < 0) {
         c = serial_getchar();
+        if (c >= 0)
+            g_serial_console = 1;
+    }
     return c;
 }
 
@@ -100,6 +104,15 @@ static void draw_home(void)
 
     console_set_theme(0x07);
     console_fill(1, 0, 24, 79, 0x07);
+
+    if (g_serial_console) {
+        console_puts("\nAquaOS home\n"
+                     "  [1] Phone    [2] Messages  [3] Terminal  [4] Notes\n"
+                     "  [5] Clock    [6] Calc      [7] Settings  [8] About\n"
+                     "  [c] Control Center\n"
+                     "Press a key: ");
+        return;
+    }
 
     for (int i = 0; i < 8; i++) {
         int row = (i < 4) ? 3 : 7;
@@ -480,6 +493,11 @@ static void lock_screen(void)
 {
     console_set_theme(0x07);
     console_fill(1, 0, 24, 79, 0x07);
+
+    if (g_serial_console) {
+        console_puts("\nAquaOS locked (serial console mode)."
+                     " Press Enter to unlock.\n");
+    }
 
     print_centered(4, "AquaOS", 0x0F);
     print_centered(5, "Pro OLED", 0x08);
