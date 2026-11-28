@@ -101,6 +101,10 @@ int rtc_time(rtc_time_t *t);
 void terminal_app(void);
 int shell_readline(char *buf, int max);
 
+/* phone.c */
+void phone_app(void);
+void messages_app(void);
+
 /* ui.c */
 int ui_getchar(void);
 void ui_maybe_refresh(void);

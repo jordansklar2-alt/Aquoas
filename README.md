@@ -22,9 +22,10 @@ Linux, nothing borrowed.
 - PIT timer (100 Hz), PS/2 keyboard driver (scancode set 1, shift support)
 - VGA 80x25 text console with scrolling + serial console on COM1 (115200)
 - RTC wall-clock time
-- iPhone-style UI: status bar (time / battery), app grid, dock,
-  home indicator, dark (OLED) and light themes
-- Apps: Terminal (with a small shell), Notes, Clock, Calc, Settings, About
+- iPhone-style UI: status bar (time / battery), lock screen, app grid,
+  dock, home indicator, dark (OLED) and light themes
+- Apps: Phone (dial pad + call screen), Messages, Terminal (with a small
+  shell), Notes, Clock, Calc, Settings, About
 
 ## Build
 
@@ -58,7 +59,8 @@ kernel/
   entry.S      kernel entry, BSS zeroing, gdt_flush
   isr_stubs.S  interrupt stubs (exceptions, IRQs) + idt_load
   main.c       kmain
-  ui.c         home screen, status bar, apps
+  ui.c         lock screen, home screen, status bar, apps
+  phone.c      Phone and Messages apps
   shell.c      Terminal app + shell commands
   console.c    VGA text console
   keyboard.c   PS/2 keyboard

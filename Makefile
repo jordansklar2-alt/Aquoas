@@ -28,6 +28,7 @@ KERNEL_OBJS := \
     kernel/serial.o \
     kernel/cmos.o \
     kernel/shell.o \
+    kernel/phone.o \
     kernel/ui.o \
     kernel/panic.o
 

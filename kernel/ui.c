@@ -79,31 +79,33 @@ static const struct {
     const char *name;
     char letter;
     uint8_t color;
-} apps[6] = {
-    { "Terminal", 'T', 0x02 },
-    { "Notes",    'N', 0x06 },
-    { "Clock",    'C', 0x04 },
-    { "Calc",     '=', 0x03 },
-    { "Settings", 'S', 0x07 },
-    { "About",    'i', 0x05 },
+} apps[8] = {
+    { "Phone",     'P', 0x02 },
+    { "Messages",  'M', 0x0A },
+    { "Terminal",  'T', 0x08 },
+    { "Notes",     'N', 0x06 },
+    { "Clock",     'C', 0x04 },
+    { "Calc",      '=', 0x03 },
+    { "Settings",  'S', 0x07 },
+    { "About",     'i', 0x05 },
 };
 
 static void draw_home(void)
 {
-    static const int grid_col[3] = { 8, 32, 56 };
+    static const int grid_col[4] = { 6, 25, 44, 63 };
     static const int dock_col[4] = { 20, 30, 40, 50 };
 
     console_set_theme(0x07);
     console_fill(1, 0, 24, 79, 0x07);
 
-    for (int i = 0; i < 6; i++) {
-        int row = (i < 3) ? 3 : 7;
-        int col = grid_col[i % 3];
+    for (int i = 0; i < 8; i++) {
+        int row = (i < 4) ? 3 : 7;
+        int col = grid_col[i % 4];
         draw_icon(row, col, apps[i].letter, apps[i].color);
         draw_label(row + 2, col, apps[i].name);
     }
 
-    print_centered(11, "press 1-6 to open an app", 0x08);
+    print_centered(11, "press 1-8 to open an app", 0x08);
 
     /* clock widget */
     rtc_time_t t;
@@ -341,9 +343,43 @@ static void calc_app(void)
     }
 }
 
+static void lock_screen(void)
+{
+    console_set_theme(0x07);
+    console_fill(1, 0, 24, 79, 0x07);
+
+    print_centered(4, "AquaOS", 0x0F);
+    print_centered(5, "Pro OLED", 0x08);
+
+    rtc_time_t t;
+    char last[6] = "";
+    for (;;) {
+        if (rtc_time(&t) == 0) {
+            char now[6];
+            now[0] = '0' + t.hour / 10;
+            now[1] = '0' + t.hour % 10;
+            now[2] = ':';
+            now[3] = '0' + t.minute / 10;
+            now[4] = '0' + t.minute % 10;
+            now[5] = '\0';
+            if (strcmp(now, last) != 0) {
+                for (int k = 0; k < 6; k++)
+                    last[k] = now[k];
+                console_fill(9, 20, 10, 59, 0x07);
+                print_centered(9, now, 0x0F);
+            }
+        }
+        ui_maybe_refresh();
+        if (ui_getchar() >= 0)
+            break;
+        hlt();
+    }
+}
+
 void ui_run(const bootinfo_t *bi)
 {
     g_bootinfo = bi;
+    lock_screen();
     draw_home();
 
     for (;;) {
@@ -353,14 +389,16 @@ void ui_run(const bootinfo_t *bi)
             hlt();
             continue;
         }
-        if (c >= '1' && c <= '6') {
+        if (c >= '1' && c <= '8') {
             switch (c) {
-            case '1': terminal_app(); break;
-            case '2': notes_app(); break;
-            case '3': clock_app(); break;
-            case '4': calc_app(); break;
-            case '5': settings_app(); break;
-            case '6': about_app(); break;
+            case '1': phone_app(); break;
+            case '2': messages_app(); break;
+            case '3': terminal_app(); break;
+            case '4': notes_app(); break;
+            case '5': clock_app(); break;
+            case '6': calc_app(); break;
+            case '7': settings_app(); break;
+            case '8': about_app(); break;
             }
             draw_home();
         }
