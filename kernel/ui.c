@@ -518,10 +518,8 @@ static void lock_screen(void)
     console_set_theme(0x07);
     console_fill(1, 0, 24, 79, 0x07);
 
-    if (g_serial_console) {
-        console_puts("\nAquaOS locked (serial console mode)."
-                     " Press Enter to unlock.\n");
-    }
+    console_puts("\nAquaOS locked."
+                 " Press Enter to unlock.\n");
 
     print_centered(4, "AquaOS", 0x0F);
     print_centered(5, "Pro OLED", 0x08);
