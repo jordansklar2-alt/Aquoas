@@ -22,8 +22,11 @@ Linux, nothing borrowed.
 - PIT timer (100 Hz), PS/2 keyboard driver (scancode set 1, shift support)
 - VGA 80x25 text console with scrolling + serial console on COM1 (115200)
 - RTC wall-clock time
-- iPhone-style UI: status bar (time / battery), lock screen, app grid,
-  dock, home indicator, dark (OLED) and light themes
+- iPhone-style UI: status bar (time / battery / airplane mode), lock screen
+  with Face ID-style unlock animation, app grid, dock, home indicator,
+  dark (OLED) and light themes
+- Control Center (press `c` on the home screen): Airplane/Wi-Fi/Bluetooth/
+  Flashlight toggles, brightness slider, now-playing card
 - Apps: Phone (dial pad + call screen), Messages, Terminal (with a small
   shell), Notes, Clock, Calc, Settings, About
 

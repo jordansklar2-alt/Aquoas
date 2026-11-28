@@ -1,5 +1,8 @@
 #include "aquaos.h"
 
+static int cc_airplane, cc_wifi = 1, cc_bt, cc_flash;
+static int cc_brightness = 7;
+
 static void print_centered(int row, const char *s, uint8_t attr)
 {
     int col = (80 - (int)strlen(s)) / 2;
@@ -49,7 +52,7 @@ void ui_status_bar(void)
     for (int i = 0; msg[i]; i++)
         console_cell(0, 2 + i, msg[i], 0x0F);
 
-    const char *right = "5G  100%";
+    const char *right = cc_airplane ? "Airplane" : "5G  100%";
     int col = 79 - (int)strlen(right) - 1;
     for (int i = 0; right[i]; i++)
         console_cell(0, col + i, right[i], 0x0F);
@@ -105,7 +108,7 @@ static void draw_home(void)
         draw_label(row + 2, col, apps[i].name);
     }
 
-    print_centered(11, "press 1-8 to open an app", 0x08);
+    print_centered(11, "press 1-8 to open an app  c = Control Center", 0x08);
 
     /* clock widget */
     rtc_time_t t;
@@ -343,6 +346,136 @@ static void calc_app(void)
     }
 }
 
+static void cc_tile(int row, int col, const char *name, int on, uint8_t on_color)
+{
+    uint8_t attr = on ? (uint8_t)((on_color << 4) | 0x0F) : 0x87;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 24; c++)
+            console_cell(row + r, col + c, ' ', attr);
+    for (int i = 0; name[i]; i++)
+        console_cell(row + 1, col + 2 + i, name[i], attr);
+    const char *st = on ? "ON" : "OFF";
+    for (int i = 0; st[i]; i++)
+        console_cell(row + 1, col + 18 + i, st[i], attr);
+}
+
+static void control_center(void)
+{
+    static const struct { int row, col; const char *name; uint8_t color; int *flag; } tiles[4] = {
+        { 5, 12, "Airplane",  0x0E, &cc_airplane },
+        { 5, 42, "Wi-Fi",     0x0B, &cc_wifi },
+        { 9, 12, "Bluetooth", 0x0B, &cc_bt },
+        { 9, 42, "Flashlight", 0x0F, &cc_flash },
+    };
+
+    console_fill(3, 8, 21, 71, 0x87);
+    print_centered(4, "Control Center", 0x0F);
+
+    for (int i = 0; i < 4; i++)
+        cc_tile(tiles[i].row, tiles[i].col, tiles[i].name,
+                *tiles[i].flag, tiles[i].color);
+
+    console_cell(13, 14, 'B', 0x0F);
+    console_cell(13, 15, ':', 0x0F);
+    console_cell(13, 18, '-', 0x0F);
+    console_cell(13, 59, '+', 0x0F);
+    console_cell(13, 21, '0' + cc_brightness / 10, 0x0F);
+    console_cell(13, 22, '0' + cc_brightness % 10, 0x0F);
+    for (int i = 0; i < 10; i++)
+        console_cell(13, 25 + i * 3, 0xDB, i < cc_brightness ? 0x0F : 0x08);
+
+    console_cell(16, 12, 0x10, 0x0B);
+    print_centered(16, "AquaTunes - OLED Dreams", 0x0F);
+    console_cell(16, 65, 0x11, 0x0B);
+
+    print_centered(20, "1-4 toggles  -/+ brightness  c/Esc close", 0x08);
+
+    uint32_t last = (uint32_t)-1;
+    for (;;) {
+        ui_maybe_refresh();
+
+        uint32_t up = timer_seconds();
+        if (up != last) {
+            last = up;
+            int prog = (int)(up % 180) * 36 / 180;
+            for (int i = 0; i < 36; i++)
+                console_cell(17, 22 + i, i < prog ? 0xDB : 0xB0,
+                             i < prog ? 0x0B : 0x08);
+        }
+
+        int c = ui_getchar();
+        if (c < 0) {
+            hlt();
+            continue;
+        }
+        if (c == 27 || c == 'c' || c == 'C' || c == 'q')
+            break;
+        if (c >= '1' && c <= '4') {
+            *tiles[c - '1'].flag = !*tiles[c - '1'].flag;
+            cc_tile(tiles[c - '1'].row, tiles[c - '1'].col,
+                    tiles[c - '1'].name, *tiles[c - '1'].flag,
+                    tiles[c - '1'].color);
+        } else if (c == '-' && cc_brightness > 1) {
+            cc_brightness--;
+        } else if (c == '+' && cc_brightness < 10) {
+            cc_brightness++;
+        }
+        if (c == '-' || c == '+') {
+            console_cell(13, 21, '0' + cc_brightness / 10, 0x0F);
+            console_cell(13, 22, '0' + cc_brightness % 10, 0x0F);
+            for (int i = 0; i < 10; i++)
+                console_cell(13, 25 + i * 3, 0xDB,
+                             i < cc_brightness ? 0x0F : 0x08);
+        }
+    }
+    g_screen_dirty = 1;
+}
+
+static void face_id_anim(void)
+{
+    uint32_t start = timer_ticks();
+    uint32_t last = 0;
+    int phase = 0;
+
+    console_set_theme(0x07);
+    console_fill(1, 0, 24, 79, 0x07);
+
+    for (int c = 0; c < 8; c++) {
+        console_cell(7, 36 + c, 0xDB, 0x0B);
+        console_cell(14, 36 + c, 0xDB, 0x0B);
+    }
+    for (int r = 8; r < 14; r++) {
+        console_cell(r, 36, 0xDB, 0x0B);
+        console_cell(r, 43, 0xDB, 0x0B);
+    }
+    console_cell(9, 38, '^', 0x0B);
+    console_cell(9, 41, '^', 0x0B);
+    console_cell(11, 39, '-', 0x0B);
+    console_cell(11, 40, '-', 0x0B);
+    print_centered(17, "Face ID", 0x0F);
+
+    while (timer_ticks() - start < 100) {
+        uint32_t now = timer_ticks();
+        if (now != last) {
+            last = now;
+            if (now % 10 == 0) {
+                phase = (phase + 1) % 4;
+                char dots[4];
+                for (int i = 0; i < 3; i++)
+                    dots[i] = (i < phase) ? '.' : ' ';
+                dots[3] = '\0';
+                char line[12] = "Face ID";
+                for (int i = 0; i < 3; i++)
+                    line[7 + i] = dots[i];
+                line[10] = '\0';
+                console_fill(17, 20, 17, 59, 0x07);
+                print_centered(17, line, 0x0F);
+            }
+        }
+        hlt();
+    }
+}
+
 static void lock_screen(void)
 {
     console_set_theme(0x07);
@@ -374,6 +507,8 @@ static void lock_screen(void)
             break;
         hlt();
     }
+
+    face_id_anim();
 }
 
 void ui_run(const bootinfo_t *bi)
@@ -400,6 +535,11 @@ void ui_run(const bootinfo_t *bi)
             case '7': settings_app(); break;
             case '8': about_app(); break;
             }
+            draw_home();
+            continue;
+        }
+        if (c == 'c' || c == 'C') {
+            control_center();
             draw_home();
         }
     }
