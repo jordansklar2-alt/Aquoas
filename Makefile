@@ -96,3 +96,7 @@ run-vnc: $(IMG)
 
 clean:
 	rm -rf $(BUILD)
+
+dist: $(IMG)
+	mkdir -p dist
+	cp $(IMG) dist/aquaos.img

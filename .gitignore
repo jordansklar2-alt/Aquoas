@@ -3,3 +3,4 @@ build/
 *.elf
 *.bin
 *.img
+!dist/*.img
